@@ -1,0 +1,77 @@
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-data_explorer}
+      POSTGRES_USER: ${POSTGRES_OWNER_USER:-data_explorer_owner}
+      POSTGRES_PASSWORD: ${POSTGRES_OWNER_PASSWORD:-change_owner_password}
+      POSTGRES_LOADER_USER: ${POSTGRES_LOADER_USER:-data_explorer_loader}
+      POSTGRES_LOADER_PASSWORD: ${POSTGRES_LOADER_PASSWORD:-change_loader_password}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-data_explorer_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-change_app_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_OWNER_USER:-data_explorer_owner} -d ${POSTGRES_DB:-data_explorer}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./data:/srv/data-explorer/data
+      - ./logs:/srv/data-explorer/logs
+    networks:
+      - internal
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${API_BASE_URL:-http://localhost:8000/api}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    networks:
+      - internal
+
+  reverse-proxy:
+    image: caddy:2
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "80:80"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./infra/homepage:/srv/abdian-homepage:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - internal
+      - public
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:
+  public:

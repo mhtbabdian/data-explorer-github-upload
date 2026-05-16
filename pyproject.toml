@@ -1,0 +1,8 @@
+[tool.pytest.ini_options]
+cache_dir = "/tmp/data-explorer-pytest-cache"
+pythonpath = ["."]
+testpaths = ["backend/tests"]
+
+[tool.ruff]
+cache-dir = "/tmp/data-explorer-ruff-cache"
+line-length = 120

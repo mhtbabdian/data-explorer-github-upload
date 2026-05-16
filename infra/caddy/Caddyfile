@@ -1,0 +1,71 @@
+(security_headers) {
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		Permissions-Policy "geolocation=(), microphone=(), camera=()"
+	}
+}
+
+(data_explorer) {
+	encode gzip zstd
+
+	route {
+		@sensitivePath path_regexp sensitive_path (?i)(^|/)(\.env|\.git|\.hg|\.svn|docker-compose\.ya?ml|compose\.ya?ml|credentials[^/]*|secrets?[^/]*|config[^/]*|.*\.(bak|backup|old|orig|env|ini|log|sql|pem|key|php|rb|go|ya?ml))$
+		respond @sensitivePath "Not found" 404
+
+		handle /api/* {
+			@missingBearer not header Authorization "Bearer {$SITE_BEARER_TOKEN}"
+			header @missingBearer WWW-Authenticate "Bearer"
+			respond @missingBearer "Unauthorized" 401
+			reverse_proxy backend:8000
+		}
+
+		handle /health {
+			@missingBearer not header Authorization "Bearer {$SITE_BEARER_TOKEN}"
+			header @missingBearer WWW-Authenticate "Bearer"
+			respond @missingBearer "Unauthorized" 401
+			reverse_proxy backend:8000
+		}
+
+		handle {
+			reverse_proxy frontend:80
+		}
+	}
+}
+
+abdian.de, www.abdian.de {
+	encode gzip zstd
+	import security_headers
+
+	@cv path /CV /CV/ /cv /cv/
+	rewrite @cv /cv.html
+
+	@legal path /impressum /impressum/ /legal/impressum /legal/impressum/ /rechtliches/impressum /rechtliches/impressum/ /datenschutz /datenschutz/
+	rewrite @legal /impressum.html
+
+	root * /srv/abdian-homepage
+	try_files {path} /index.html
+	file_server
+}
+
+data-explorer.abdian.de {
+	import security_headers
+	import data_explorer
+}
+
+# Temporary direct-IP fallback while DNS/Cloudflare is being finished.
+{$PUBLIC_SITE_URL} {
+	import security_headers
+	encode gzip zstd
+
+	@cv path /CV /CV/ /cv /cv/
+	rewrite @cv /cv.html
+
+	@legal path /impressum /impressum/ /legal/impressum /legal/impressum/ /rechtliches/impressum /rechtliches/impressum/ /datenschutz /datenschutz/
+	rewrite @legal /impressum.html
+
+	root * /srv/abdian-homepage
+	try_files {path} /index.html
+	file_server
+}

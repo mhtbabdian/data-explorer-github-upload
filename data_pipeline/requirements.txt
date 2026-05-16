@@ -1,0 +1,7 @@
+polars==1.19.0
+pyarrow==18.1.0
+psycopg[binary]==3.2.3
+requests==2.32.3
+python-dotenv==1.0.1
+tqdm==4.67.1
+
